@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>DocConverter Pro | Final Version</title>
+    
+    <!-- Mobile Capability -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- LIBRARIES -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src='https://unpkg.com/tesseract.js@v2.1.0/dist/tesseract.min.js'></script>
+    <script src="https://unpkg.com/pdf-lib/dist/pdf-lib.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        /* --- THEME CSS --- */
+        :root {
+            --background: oklch(0.9821 0 0);
+            --foreground: oklch(0.3485 0 0);
+            --card: oklch(1.0000 0 0);
+            --card-foreground: oklch(0.3485 0 0);
+            --primary: oklch(0.4891 0 0);
+            --primary-foreground: oklch(0.9551 0 0);
+            --secondary: oklch(0.9006 0 0);
+            --secondary-foreground: oklch(0.3485 0 0);
+            --muted: oklch(0.9158 0 0);
+            --muted-foreground: oklch(0.4313 0 0);
+            --destructive: oklch(0.6627 0.0978 20.0041);
+            --border: oklch(0.5538 0.0025 17.2320);
+            --input: oklch(1.0000 0 0);
+            --ring: oklch(0.7058 0 0);
+            --font-sans: 'Poppins', sans-serif;
+            --radius: 0.625rem;
+        }
+
+        .dark {
+            --background: oklch(0.2891 0 0);
+            --foreground: oklch(0.8945 0 0);
+            --card: oklch(0.3211 0 0);
+            --card-foreground: oklch(0.8945 0 0);
+            --primary: oklch(0.7572 0 0);
+            --primary-foreground: oklch(0.2891 0 0);
+            --secondary: oklch(0.4676 0 0);
+            --secondary-foreground: oklch(0.8078 0 0);
+            --muted: oklch(0.3904 0 0);
+            --muted-foreground: oklch(0.7058 0 0);
+            --border: oklch(0.4276 0 0);
+            --input: oklch(0.3211 0 0);
+            --ring: oklch(0.8078 0 0);
+        }
+
+        body {
+            font-family: var(--font-sans);
+            background-color: var(--background);
+            color: var(--foreground);
+            overflow-x: hidden;
+        }
+
+        .custom-card {
+            background-color: var(--card);
+            color: var(--card-foreground);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        .custom-input {
+            background-color: var(--input);
+            border: 1px solid var(--border);
+            color: var(--foreground);
+            border-radius: calc(var(--radius) - 4px);
+        }
+        .custom-input:focus { outline: 2px solid var(--ring); outline-offset: 2px; }
+
+        .btn-primary {
+            background-color: var(--primary);
+            color: var(--primary-foreground);
+            border-radius: calc(var(--radius) - 4px);
+            font-weight: 500;
+            transition: opacity 0.2s;
+        }
+        .btn-primary:hover { opacity: 0.9; }
+
+        .btn-secondary {
+            background-color: var(--secondary);
+            color: var(--secondary-foreground);
+            border-radius: calc(var(--radius) - 4px);
+        }
+        .btn-secondary:hover { background-color: var(--muted); }
+
+        /* Mobile Menu */
+        .mobile-menu {
+            position: absolute;
+            top: 100%;
+            right: 0;
+            width: 200px;
+            background-color: var(--card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+            z-index: 50;
+            display: none;
+            flex-direction: column;
+            padding: 0.5rem;
+        }
+        .mobile-menu.open { display: flex; }
+        
+        .nav-btn {
+            padding: 0.75rem 1rem;
+            text-align: left;
+            border-radius: calc(var(--radius) - 4px);
+            font-size: 0.875rem;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            color: var(--muted-foreground);
+            transition: all 0.2s;
+        }
+        .nav-btn:hover { background-color: var(--muted); color: var(--foreground); }
+        .nav-btn.active { background-color: var(--primary); color: var(--primary-foreground); }
+
+        /* Editor Specifics */
+        .pdf-page-wrapper {
+            position: relative;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            display: inline-block;
+        }
+        .pdf-canvas { display: block; border-radius: 4px; }
+        .interaction-layer {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 10; cursor: crosshair;
+        }
+        .added-text {
+            position: absolute; color: black; font-family: Helvetica, sans-serif; font-size: 16px;
+            background: transparent; border: 1px dashed var(--primary); padding: 2px 5px;
+            cursor: move; white-space: nowrap; z-index: 20; min-width: 20px;
+        }
+        .added-text:focus { outline: 2px solid var(--primary); border: none; background: rgba(255, 255, 255, 0.8); }
+        .whiteout-box { position: absolute; background-color: white; z-index: 15; cursor: move; border: 1px solid #ccc; }
+        .added-image { position: absolute; z-index: 20; cursor: move; border: 1px dashed var(--primary); max-width: 200px; }
+        
+        iframe.preview-frame {
+            border: none; width: 100%; height: 100%;
+            background-color: #525659; border-radius: calc(var(--radius) - 4px);
+        }
+
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 99px; }
+    </style>
+</head>
+<body class="p-4 md:p-6 min-h-screen flex flex-col">
+
+    <div class="max-w-7xl mx-auto w-full flex-1 flex flex-col relative">
+        
+        <!-- Header -->
+        <header class="mb-6 flex items-center justify-between relative z-50">
+            <div class="flex items-center gap-3">
+                <div class="p-2 rounded-lg shadow-lg" style="background-color: var(--primary); color: var(--primary-foreground);">
+                    <i data-lucide="files" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg md:text-2xl font-bold tracking-tight">DocConverter</h1>
+                    <p class="text-[10px] md:text-xs opacity-60 font-mono">v8.0 • Final</p>
+                </div>
+            </div>
+
+            <!-- Hamburger -->
+            <button onclick="toggleMenu()" class="p-2 rounded-md hover:bg-[var(--muted)] focus:outline-none border border-[var(--border)]">
+                <i data-lucide="menu" class="w-6 h-6"></i>
+            </button>
+
+            <!-- Menu Dropdown -->
+            <div id="navMenu" class="mobile-menu">
+                <button onclick="switchTab('create')" id="link-create" class="nav-btn active">
+                    <i data-lucide="plus-square" class="w-4 h-4"></i> Create PDF
+                </button>
+                <button onclick="switchTab('editor')" id="link-editor" class="nav-btn">
+                    <i data-lucide="pen-tool" class="w-4 h-4"></i> Edit PDF
+                </button>
+                <button onclick="switchTab('extract')" id="link-extract" class="nav-btn">
+                    <i data-lucide="file-text" class="w-4 h-4"></i> Extract Text
+                </button>
+                <button onclick="switchTab('tools')" id="link-tools" class="nav-btn">
+                    <i data-lucide="wrench" class="w-4 h-4"></i> Merge/Split
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 flex-1">
+            
+            <!-- Tools Area -->
+            <div class="lg:col-span-2 flex flex-col gap-4 relative z-0">
+                
+                <!-- 1. CREATE PDF (A4 Standard) -->
+                <div id="content-create" class="custom-card p-4 md:p-6 flex flex-col gap-4 flex-1 h-full">
+                    <div class="flex items-center gap-2 mb-2 pb-2 border-b border-[var(--border)]">
+                        <i data-lucide="plus-square" class="w-5 h-5 text-[var(--primary)]"></i>
+                        <h2 class="font-bold">Create PDF</h2>
+                    </div>
+                    
+                    <div class="flex flex-col lg:flex-row gap-4 flex-1 min-h-[60vh]">
+                        <div class="flex flex-col gap-2 flex-1 h-1/2 lg:h-auto">
+                            <label class="text-xs uppercase font-bold opacity-60">Input Text (A4)</label>
+                            <textarea id="createTextInput" class="custom-input w-full flex-1 p-4 resize-none text-base font-mono shadow-inner" 
+                                placeholder="Type here..." oninput="debouncedCreatePreview()"></textarea>
+                        </div>
+                        <div class="flex flex-col gap-2 flex-1 h-1/2 lg:h-auto">
+                            <label class="text-xs uppercase font-bold opacity-60">Preview</label>
+                            <div class="flex-1 bg-gray-800 rounded-md overflow-hidden border border-[var(--border)] relative shadow-inner min-h-[300px]">
+                                <iframe id="createPdfPreview" class="preview-frame"></iframe>
+                                <div id="createEmptyMsg" class="absolute inset-0 flex items-center justify-center text-gray-500 text-sm p-4 text-center">
+                                    Type to generate preview
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col sm:flex-row gap-3 mt-auto pt-2">
+                        <input type="text" id="createFilename" value="document" class="custom-input px-3 py-2 w-full sm:flex-1 text-sm" placeholder="Filename">
+                        <button onclick="downloadCreatedPDF()" class="btn-primary px-6 py-2 flex items-center justify-center gap-2 w-full sm:w-auto">
+                            <i data-lucide="download" class="w-4 h-4"></i> Download PDF
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 2. PDF EDITOR (Visual) -->
+                <div id="content-editor" class="hidden custom-card p-4 flex flex-col gap-4 flex-1 h-full min-h-[600px]">
+                    <div class="flex flex-col gap-2">
+                        <div class="flex items-center justify-between pb-2 border-b border-[var(--border)]">
+                            <div class="flex items-center gap-2"><i data-lucide="pen-tool" class="w-5 h-5 text-[var(--primary)]"></i><h2 class="font-bold">Editor</h2></div>
+                            <div class="flex gap-2">
+                                <button onclick="saveEditedPDF()" class="btn-primary text-xs px-3 py-1.5 flex items-center gap-1"><i data-lucide="save" class="w-3 h-3"></i> Save</button>
+                            </div>
+                        </div>
+                        
+                        <!-- Toolbar -->
+                        <div class="flex flex-wrap gap-2 p-2 bg-[var(--muted)]/20 rounded-md border border-[var(--border)]">
+                            <input type="file" id="pdfUpload" accept=".pdf" class="hidden" onchange="loadPDF(event)">
+                            <button onclick="document.getElementById('pdfUpload').click()" class="btn-secondary text-xs px-3 py-2 flex-grow md:flex-grow-0 justify-center"><i data-lucide="upload" class="w-3 h-3 mr-1"></i> Open</button>
+                            
+                            <div class="w-px bg-[var(--border)] mx-1 hidden md:block"></div>
+                            
+                            <button onclick="setTool('text')" id="btn-tool-text" class="btn-secondary text-xs px-3 py-2 flex-grow md:flex-grow-0 justify-center ring-2 ring-[var(--primary)]"><i data-lucide="type" class="w-3 h-3 mr-1"></i> Text</button>
+                            <button onclick="setTool('whiteout')" id="btn-tool-whiteout" class="btn-secondary text-xs px-3 py-2 flex-grow md:flex-grow-0 justify-center"><i data-lucide="eraser" class="w-3 h-3 mr-1"></i> Whiteout</button>
+                            <input type="file" id="imgUpload" accept="image/*" class="hidden" onchange="handleAddImage(event)">
+                            <button onclick="document.getElementById('imgUpload').click()" class="btn-secondary text-xs px-3 py-2 flex-grow md:flex-grow-0 justify-center"><i data-lucide="image" class="w-3 h-3 mr-1"></i> Image</button>
+                            
+                            <!-- UNDO BUTTON -->
+                            <div class="w-px bg-[var(--border)] mx-1 hidden md:block"></div>
+                            <button onclick="undoLastAction()" class="btn-secondary text-xs px-3 py-2 flex-grow md:flex-grow-0 justify-center hover:text-[var(--destructive)]" title="Undo">
+                                <i data-lucide="undo-2" class="w-3 h-3 mr-1"></i> Undo
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="editor-container" class="flex-1 bg-[var(--muted)]/30 rounded-lg border border-[var(--border)] p-4 overflow-auto flex flex-col items-center gap-8 relative">
+                        <div id="empty-state" class="text-center opacity-50 mt-20">
+                            <i data-lucide="file-up" class="w-12 h-12 mx-auto mb-2"></i>
+                            <p>Open PDF to edit</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3. EXTRACT -->
+                <div id="content-extract" class="hidden custom-card p-4 md:p-6 flex flex-col gap-4 flex-1 h-full">
+                    <div class="flex items-center gap-2 mb-2 pb-2 border-b border-[var(--border)]">
+                        <i data-lucide="file-text" class="w-5 h-5 text-[var(--primary)]"></i>
+                        <h2 class="font-bold">Extract Text</h2>
+                    </div>
+                    <div class="border-2 border-dashed rounded-lg p-8 text-center cursor-pointer hover:bg-[var(--muted)]/20 flex flex-col items-center justify-center gap-3 flex-1 min-h-[200px]" style="border-color: var(--border);" onclick="document.getElementById('extractInput').click()">
+                        <i data-lucide="scan-line" class="w-10 h-10 opacity-50"></i>
+                        <span class="font-medium">Tap to Upload PDF</span>
+                        <input type="file" id="extractInput" accept=".pdf" class="hidden" onchange="handleExtraction(event)">
+                    </div>
+                    <div class="flex items-center gap-2 p-2 rounded bg-[var(--muted)]/20">
+                        <input type="checkbox" id="ocrCheck" class="w-4 h-4 rounded">
+                        <label for="ocrCheck" class="text-sm">Enable OCR (For images)</label>
+                    </div>
+                    <textarea id="extractOutput" class="custom-input w-full flex-1 p-4 font-mono text-sm min-h-[200px] hidden" readonly></textarea>
+                    <div id="loadingExtract" class="hidden text-center py-4 animate-pulse">Extracting...</div>
+                </div>
+
+                <!-- 4. TOOLS -->
+                <div id="content-tools" class="hidden custom-card p-4 md:p-6 flex flex-col gap-4 flex-1 h-full">
+                    <div class="flex items-center gap-2 mb-2 pb-2 border-b border-[var(--border)]">
+                        <i data-lucide="wrench" class="w-5 h-5 text-[var(--primary)]"></i>
+                        <h2 class="font-bold">Tools</h2>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="p-4 rounded border border-[var(--border)] bg-[var(--input)]">
+                            <h3 class="font-bold mb-2">Merge PDFs</h3>
+                            <input type="file" id="mergeInput" multiple accept=".pdf" class="text-xs w-full mb-3 p-2 rounded border border-[var(--border)]">
+                            <button onclick="mergePDFs()" class="btn-secondary w-full py-2 text-xs">Merge Files</button>
+                        </div>
+                        <div class="p-4 rounded border border-[var(--border)] bg-[var(--input)]">
+                            <h3 class="font-bold mb-2">Split PDF</h3>
+                            <input type="file" id="splitInput" accept=".pdf" class="text-xs w-full mb-3 p-2 rounded border border-[var(--border)]">
+                            <button onclick="splitPDF()" class="btn-secondary w-full py-2 text-xs">Split Pages</button>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- History Sidebar -->
+            <div class="lg:col-span-1 order-last lg:order-none">
+                <div class="custom-card p-4 h-auto lg:sticky lg:top-6 flex flex-col gap-3">
+                    <div class="flex items-center justify-between pb-2 border-b border-[var(--border)]">
+                        <h2 class="font-semibold flex items-center gap-2"><i data-lucide="history" class="w-4 h-4"></i> History</h2>
+                        <button onclick="clearHistory()" class="text-xs hover:underline opacity-60">Clear</button>
+                    </div>
+                    <div id="historyList" class="flex flex-col gap-2 overflow-y-auto max-h-[300px] lg:max-h-[calc(100vh-200px)]"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN LOGIC -->
+    <script>
+        lucide.createIcons();
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+        const state = {
+            history: JSON.parse(localStorage.getItem('docConverterHistory')) || [],
+            pdfBytes: null,
+            tool: 'text',
+            annotations: [],
+            createDebounce: null
+        };
+
+        // --- MENU & TABS ---
+        function toggleMenu() {
+            document.getElementById('navMenu').classList.toggle('open');
+        }
+
+        function switchTab(tab) {
+            document.getElementById('navMenu').classList.remove('open');
+            ['create','editor','extract','tools'].forEach(t => {
+                const btn = document.getElementById(`link-${t}`);
+                if(btn) {
+                    btn.classList.remove('active');
+                    if(t === tab) btn.classList.add('active');
+                }
+                document.getElementById(`content-${t}`).classList.add('hidden');
+            });
+            document.getElementById(`content-${tab}`).classList.remove('hidden');
+        }
+
+        // --- 1. CREATE PDF (A4) ---
+        function debouncedCreatePreview() {
+            clearTimeout(state.createDebounce);
+            state.createDebounce = setTimeout(updateCreatePreview, 800);
+        }
+
+        function generateCreatePDFObj() {
+            const text = document.getElementById('createTextInput').value;
+            if(!text) return null;
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+            doc.setFont("helvetica"); doc.setFontSize(12);
+            
+            const margin = 20;
+            const maxWidth = doc.internal.pageSize.getWidth() - (margin * 2);
+            const pageHeight = doc.internal.pageSize.getHeight();
+            
+            const lines = doc.splitTextToSize(text, maxWidth);
+            let y = margin;
+            
+            for(let i=0; i<lines.length; i++) {
+                if (y + 7 > pageHeight - margin) { doc.addPage(); y = margin; }
+                doc.text(lines[i], margin, y);
+                y += 7;
+            }
+            return doc;
+        }
+
+        function updateCreatePreview() {
+            const doc = generateCreatePDFObj();
+            const frame = document.getElementById('createPdfPreview');
+            const msg = document.getElementById('createEmptyMsg');
+            if(!doc) { msg.classList.remove('hidden'); frame.src = ""; return; }
+            msg.classList.add('hidden');
+            frame.src = URL.createObjectURL(doc.output('blob'));
+        }
+
+        function downloadCreatedPDF() {
+            const doc = generateCreatePDFObj();
+            if(!doc) return alert("Please enter text first.");
+            let name = document.getElementById('createFilename').value || 'document';
+            if(!name.endsWith('.pdf')) name += '.pdf';
+            doc.save(name);
+            addToHistory(name, 'Created PDF', new Date().toLocaleString());
+        }
+
+        // --- 2. EDITOR LOGIC ---
+        function setTool(t) {
+            state.tool = t;
+            ['text','whiteout'].forEach(tool => {
+                const el = document.getElementById(`btn-tool-${tool}`);
+                if(el) el.classList.remove('ring-2', 'ring-[var(--primary)]');
+            });
+            if(t !== 'image') {
+                const el = document.getElementById(`btn-tool-${t}`);
+                if(el) el.classList.add('ring-2', 'ring-[var(--primary)]');
+            }
+        }
+
+        async function loadPDF(e) {
+            const file = e.target.files[0]; if(!file) return;
+            state.pdfBytes = await file.arrayBuffer();
+            state.annotations = [];
+            const pdf = await pdfjsLib.getDocument(state.pdfBytes).promise;
+            const container = document.getElementById('editor-container');
+            if (container) {
+                container.innerHTML = '';
+                for(let i=1; i<=pdf.numPages; i++) {
+                    const page = await pdf.getPage(i);
+                    const viewport = page.getViewport({scale: 1.0});
+                    
+                    const wrapper = document.createElement('div');
+                    wrapper.className = 'pdf-page-wrapper';
+                    wrapper.style.width = `${viewport.width}px`;
+                    wrapper.style.height = `${viewport.height}px`;
+                    wrapper.dataset.pageNumber = i;
+
+                    const canvas = document.createElement('canvas');
+                    canvas.className = 'pdf-canvas';
+                    canvas.width = viewport.width;
+                    canvas.height = viewport.height;
+                    await page.render({canvasContext: canvas.getContext('2d'), viewport}).promise;
+                    
+                    const layer = document.createElement('div');
+                    layer.className = 'interaction-layer';
+                    layer.onmousedown = (evt) => handleLayerClick(evt, layer, i);
+
+                    wrapper.appendChild(canvas); wrapper.appendChild(layer);
+                    container.appendChild(wrapper);
+                }
+            }
+        }
+
+        function handleLayerClick(e, layer, pageNum) {
+            if(e.target !== layer) return;
+            const rect = layer.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            if(state.tool === 'text') createTextInput(x, y, layer, pageNum);
+            else if (state.tool === 'whiteout') startWhiteout(x, y, layer, pageNum);
+        }
+
+        function createTextInput(x, y, layer, pageNum) {
+            const el = document.createElement('div');
+            el.contentEditable = true; el.className = 'added-text';
+            el.style.left = x+'px'; el.style.top = y+'px'; el.innerText = 'Type'; el.spellcheck = false;
+            el.onmousedown = (e) => e.stopPropagation();
+            el.onblur = () => {
+                if(el.innerText.trim() === '') el.remove();
+                else {
+                    const id = Date.now();
+                    el.dataset.annotId = id;
+                    state.annotations.push({id, type:'text', page:pageNum, x:parseInt(el.style.left), y:parseInt(el.style.top), content:el.innerText});
+                }
+            };
+            layer.appendChild(el); el.focus();
+        }
+
+        function startWhiteout(x, y, layer, pageNum) {
+            const box = document.createElement('div');
+            box.className = 'whiteout-box'; box.style.left = x+'px'; box.style.top = y+'px'; box.style.width = '0px'; box.style.height = '0px';
+            layer.appendChild(box);
+            function onMove(e) {
+                const rect = layer.getBoundingClientRect();
+                const w = (e.clientX - rect.left) - x;
+                const h = (e.clientY - rect.top) - y;
+                box.style.width = Math.abs(w)+'px'; box.style.height = Math.abs(h)+'px';
+                box.style.left = (w<0 ? e.clientX-rect.left : x)+'px'; box.style.top = (h<0 ? e.clientY-rect.top : y)+'px';
+            }
+            function onUp() {
+                document.removeEventListener('mousemove', onMove); document.removeEventListener('mouseup', onUp);
+                const id = Date.now();
+                box.dataset.annotId = id;
+                state.annotations.push({id, type:'whiteout', page:pageNum, x:parseInt(box.style.left), y:parseInt(box.style.top), w:parseInt(box.style.width), h:parseInt(box.style.height)});
+            }
+            document.addEventListener('mousemove', onMove); document.addEventListener('mouseup', onUp);
+        }
+
+        function handleAddImage(e) {
+            const file = e.target.files[0]; if(!file) return;
+            const reader = new FileReader();
+            reader.onload = (evt) => {
+                const layer = document.querySelector('.interaction-layer');
+                if(!layer) return alert("Open PDF first");
+                const img = document.createElement('img');
+                img.src = evt.target.result; img.className = 'added-image';
+                img.style.left = '50px'; img.style.top = '50px'; img.width = 100;
+                let isDown = false, offset = [0,0];
+                img.onmousedown = (ev) => { isDown=true; offset=[img.offsetLeft-ev.clientX, img.offsetTop-ev.clientY]; };
+                document.addEventListener('mouseup', () => {
+                    if(isDown) {
+                        isDown=false;
+                        if(!img.dataset.annotId) {
+                             const id = Date.now();
+                             img.dataset.annotId = id;
+                             state.annotations.push({id, type:'image', page:parseInt(layer.parentElement.dataset.pageNumber), x:img.offsetLeft, y:img.offsetTop, w:100, h:100*(img.naturalHeight/img.naturalWidth), imgData:evt.target.result});
+                        }
+                    }
+                }, true);
+                document.addEventListener('mousemove', (ev) => { if(isDown) { img.style.left=(ev.clientX+offset[0])+'px'; img.style.top=(ev.clientY+offset[1])+'px'; } }, true);
+                layer.appendChild(img);
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function undoLastAction() {
+            if (state.annotations.length === 0) return alert("Nothing to undo");
+            const last = state.annotations.pop();
+            const el = document.querySelector(`[data-annot-id="${last.id}"]`);
+            if (el) el.remove();
+        }
+
+        async function saveEditedPDF() {
+            if(!state.pdfBytes) return alert("No PDF loaded");
+            const { PDFDocument, rgb, StandardFonts } = PDFLib;
+            const pdfDoc = await PDFDocument.load(state.pdfBytes);
+            const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
+            const pages = pdfDoc.getPages();
+            for(const a of state.annotations) {
+                const p = pages[a.page-1]; const { height } = p.getSize();
+                if(a.type==='text') p.drawText(a.content, {x:a.x, y:height-a.y-12, size:16, font, color:rgb(0,0,0)});
+                else if(a.type==='whiteout') p.drawRectangle({x:a.x, y:height-a.y-a.h, width:a.w, height:a.h, color:rgb(1,1,1)});
+                else if(a.type==='image') p.drawImage(await pdfDoc.embedPng(a.imgData), {x:a.x, y:height-a.y-a.h, width:a.w, height:a.h});
+            }
+            downloadBlob(await pdfDoc.save(), 'edited.pdf');
+            addToHistory('Edited PDF', 'Editor', new Date().toLocaleString());
+        }
+
+        // --- 3. EXTRACT ---
+        async function handleExtraction(e) {
+            const f = e.target.files[0]; if(!f) return;
+            document.getElementById('loadingExtract').classList.remove('hidden');
+            let txt = "";
+            if(document.getElementById('ocrCheck').checked) {
+                const w = Tesseract.createWorker();
+                await w.load(); await w.loadLanguage('eng'); await w.initialize('eng');
+                const pdf = await pdfjsLib.getDocument(await f.arrayBuffer()).promise;
+                for(let i=1; i<=pdf.numPages; i++) {
+                    const p = await pdf.getPage(i); const vp = p.getViewport({scale:2});
+                    const c = document.createElement('canvas'); c.width=vp.width; c.height=vp.height;
+                    await p.render({canvasContext:c.getContext('2d'), viewport:vp}).promise;
+                    txt += (await w.recognize(c)).data.text + "\n\n";
+                }
+                await w.terminate();
+            } else {
+                const pdf = await pdfjsLib.getDocument(await f.arrayBuffer()).promise;
+                for(let i=1; i<=pdf.numPages; i++) txt += (await (await pdf.getPage(i)).getTextContent()).items.map(s=>s.str).join(' ') + "\n\n";
+            }
+            document.getElementById('loadingExtract').classList.add('hidden');
+            const out = document.getElementById('extractOutput');
+            out.value = txt; out.classList.remove('hidden');
+            addToHistory(f.name, 'Extraction', new Date().toLocaleString());
+        }
+
+        // --- 4. TOOLS ---
+        async function mergePDFs() {
+            const files = document.getElementById('mergeInput').files; if(files.length<2) return alert("Select 2+ files");
+            const { PDFDocument } = PDFLib; const m = await PDFDocument.create();
+            for(const f of files) {
+                const p = await PDFDocument.load(await f.arrayBuffer());
+                (await m.copyPages(p, p.getPageIndices())).forEach(pg => m.addPage(pg));
+            }
+            downloadBlob(await m.save(), 'merged.pdf');
+            addToHistory('Merged PDF', 'Tools', new Date().toLocaleString());
+        }
+
+        async function splitPDF() {
+            const f = document.getElementById('splitInput').files[0]; if(!f) return;
+            const { PDFDocument } = PDFLib; const pdf = await PDFDocument.load(await f.arrayBuffer());
+            const zip = new JSZip();
+            for(let i=0; i<pdf.getPageCount(); i++) {
+                const d = await PDFDocument.create(); const [p] = await d.copyPages(pdf, [i]); d.addPage(p);
+                zip.file(`page-${i+1}.pdf`, await d.save());
+            }
+            downloadBlob(await zip.generateAsync({type:"blob"}), 'split.zip');
+            addToHistory(f.name, 'Split', new Date().toLocaleString());
+        }
+
+        function downloadBlob(d, n) {
+            const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([d], {type:'application/pdf'})); a.download = n; a.click();
+        }
+        function addToHistory(n, t, d) {
+            state.history.unshift({name:n, type:t, date:d});
+            localStorage.setItem('docConverterHistory', JSON.stringify(state.history));
+            renderHistory();
+        }
+        function clearHistory() { state.history=[]; localStorage.removeItem('docConverterHistory'); renderHistory(); }
+        function renderHistory() {
+            const l = document.getElementById('historyList'); l.innerHTML = '';
+            state.history.forEach(i => {
+                const d = document.createElement('div');
+                d.className = 'p-2 rounded border border-[var(--border)] text-xs bg-[var(--card)]';
+                d.innerHTML = `<div class="flex justify-between opacity-70"><span>${i.type}</span><span>${i.date}</span></div><div class="truncate font-bold">${i.name}</div>`;
+                l.appendChild(d);
+            });
+        }
+        renderHistory();
+    </script>
+</body>
+</html>
